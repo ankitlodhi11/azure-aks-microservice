@@ -6,23 +6,23 @@ variable "data_rg" {
 }
 
 variable "data_vnets" {
-    type = map(object({
-        name                = string
-        address_space       = list(string)
-        location            = string
-        resource_group_name = string
-    }))
-  
+  type = map(object({
+    name                = string
+    address_space       = list(string)
+    location            = string
+    resource_group_name = string
+  }))
 }
+
 variable "data_subnets" {
-    type = map(object({
-        name                = string
-        address_prefix      = string
-        resource_group_name = string
-        virtual_network_name = string
-    }))
-  
+  type = map(object({
+    name                 = string
+    address_prefix       = string
+    resource_group_name  = string
+    virtual_network_name = string
+  }))
 }
+
 variable "data_akscluster" {
   type = map(object({
     name                              = string
@@ -42,5 +42,26 @@ variable "data_akscluster" {
       os_disk_size_gb = optional(number, 30)
       type            = optional(string, "VirtualMachineScaleSets")
     })
+  }))
+}
+
+variable "data_acrs" {
+  type = map(object({
+    name                = string
+    resource_group_name = string
+    location            = string
+    sku                 = optional(string, "Basic")
+    admin_enabled       = optional(bool, false)
+  }))
+}
+
+variable "data_storage_accounts" {
+  type = map(object({
+    name                     = string
+    resource_group_name      = string
+    location                 = string
+    account_tier             = optional(string, "Standard")
+    account_replication_type = optional(string, "LRS")
+    min_tls_version          = optional(string, "TLS1_2")
   }))
 }

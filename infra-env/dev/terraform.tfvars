@@ -13,6 +13,7 @@ data_vnets = {
     resource_group_name = "aks-infra-rg"
   }
 }
+
 data_subnets = {
   subnet1 = {
     name                 = "aks-infra-subnet"
@@ -40,5 +41,22 @@ data_akscluster = {
       vm_size    = "Standard_D2s_v3"
       subnet_key = "subnet1"
     }
+  }
+}
+
+data_acrs = {
+  acr1 = {
+    name                = "aksdevacr96e1"
+    resource_group_name = "aks-infra-rg"
+    location            = "Central India"
+    sku                 = "Basic"
+  }
+}
+
+data_storage_accounts = {
+  sa1 = {
+    name                = "aksdevsa96e1"
+    resource_group_name = "aks-infra-rg"
+    location            = "Central India"
   }
 }

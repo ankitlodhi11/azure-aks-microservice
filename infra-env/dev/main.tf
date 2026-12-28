@@ -20,3 +20,15 @@ module "azure_cluster" {
     })
   }
 }
+
+module "azure_acr" {
+  source     = "../../modules/azure_acr"
+  acrs       = var.data_acrs
+  depends_on = [module.Resource_group]
+}
+
+module "storage_account" {
+  source           = "../../modules/storage_account"
+  storage_accounts = var.data_storage_accounts
+  depends_on       = [module.Resource_group]
+}
