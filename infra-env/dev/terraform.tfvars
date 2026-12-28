@@ -38,7 +38,7 @@ data_akscluster = {
     default_node_pool = {
       name       = "systempool"
       node_count = 1
-      vm_size    = "Standard_D2s_v3"
+      vm_size    = "Standard_D2s_v5"
       subnet_key = "subnet1"
     }
   }
