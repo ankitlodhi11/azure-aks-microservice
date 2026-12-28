@@ -34,5 +34,7 @@ resource "azurerm_kubernetes_cluster" "aks-infra-cluster" {
     network_plugin    = "azure"
     load_balancer_sku = "standard"
     outbound_type     = "loadBalancer"
+    service_cidr = "172.20.0.0/16"
+    dns_service_ip = "172.20.0.10"
   }
 }
