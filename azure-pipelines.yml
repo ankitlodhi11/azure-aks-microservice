@@ -1,131 +1,244 @@
-trigger: 
- branches:
-   include:
-     - main
-     - feature
+
+trigger:
+  branches:
+    include:
+      - main
+      - feature
+
 pool:
   name: dhurander
 
+variables:
+  environment: dev
+  terraformVersion: '1.13.4'
+  imageRepository: cloudpulse
+  containerRegistry: aksdevacr96e1.azurecr.io
+  imageTag: '$(Build.BuildId)'
+
 stages:
+
+# ==================================
+# STAGE 1: CHECKOV SECURITY SCAN
+# ==================================
+
 - stage: codescan
-  displayName: infraScan
+  displayName: Checkov Security Scan
+
   jobs:
-    - job: 
-      displayName: scaning
-      steps:
-      - task: PowerShell@2
-        inputs:
-          targetType: 'inline'
-          script: |
-            Write-Host "Checking Checkov version..."
-                  checkov --version
-            
-                  Write-Host "Running Checkov Terraform scan..."
-            
-                  checkov -d "$(System.DefaultWorkingDirectory)/environment/dev" --framework terraform --compact
-            
-                  if ($LASTEXITCODE -ne 0) {
-                      Write-Host "Checkov found security issues or scan failed."
-                      exit 0
-                  }
-            
-                  Write-Host "Checkov scan completed successfully."
+  - job: SecurityScan
+    displayName: Terraform Security Scanning
+
+    steps:
+    - task: PowerShell@2
+      displayName: Checkov Scan
+      inputs:
+        targetType: inline
+        script: |
+          checkov --version
+
+          $path = "$(Build.SourcesDirectory)/infra-env/dev"
+
+          if (!(Test-Path $path)) {
+              Write-Error "Terraform directory not found"
+              exit 1
+          }
+
+          checkov -d "$path" --framework terraform --compact
+
+          if ($LASTEXITCODE -ne 0) {
+              Write-Host "Checkov findings detected."
+              exit 0
+          }
+
+          Write-Host "Checkov scan completed."
+
+# ==================================
+# STAGE 2: TERRAFORM PLAN
+# ==================================
+
 - stage: TerraformPlan
   displayName: Terraform Plan
+  dependsOn: codescan
 
   jobs:
   - job: Terraform
     displayName: Terraform Init and Plan
 
     steps:
+
     - task: TerraformInstaller@1
       inputs:
-        terraformVersion: '1.13.4'
+        terraformVersion: $(terraformVersion)
 
     - task: TerraformTask@5
       displayName: Terraform Init
       inputs:
-        provider: 'azurerm'
-        command: 'init'
-        workingDirectory: '$(System.DefaultWorkingDirectory)/infra-env/dev'
-        backendServiceArm: 'teekwa'
-        backendAzureRmResourceGroupName: 'aks-state-file'
-        backendAzureRmStorageAccountName: 'aks123statefile'
-        backendAzureRmContainerName: 'tfstate'
-        backendAzureRmKey: 'dev.terraform.tfstate'
-    
+        provider: azurerm
+        command: init
+        workingDirectory: '$(Build.SourcesDirectory)/infra-env/dev'
+        backendServiceArm: teekwa
+        backendAzureRmResourceGroupName: aks-state-file
+        backendAzureRmStorageAccountName: aks123statefile
+        backendAzureRmContainerName: tfstate
+        backendAzureRmKey: dev.terraform.tfstate
+
     - task: TerraformTask@5
       displayName: Terraform Plan
       inputs:
-        provider: 'azurerm'
-        command: 'plan'
-        commandOptions: '-input=false -lock-timeout=60s -detailed-exitcode'
-        workingDirectory: '$(System.DefaultWorkingDirectory)/infra-env/dev'
-        environmentServiceNameAzureRM: 'teekwa'
+        provider: azurerm
+        command: plan
+        commandOptions: '-input=false -lock-timeout=60s'
+        workingDirectory: '$(Build.SourcesDirectory)/infra-env/dev'
+        environmentServiceNameAzureRM: teekwa
+
     - task: PowerShell@2
-      displayName: 'Infracost Cost Estimate'
+      displayName: Infracost Cost Estimate
       inputs:
-        targetType: 'inline'
+        targetType: inline
         script: |
-          Write-Host "Checking Infracost version..."
-                    infracost --version
-          
-                    Write-Host "Scanning Terraform Dev environment..."
-          
-                    $path = "$(System.DefaultWorkingDirectory)//infra-env/dev"
-          
-                    if (!(Test-Path $path)) {
-                        Write-Error "Terraform directory not found: $path"
-                        exit 1
-                    }
-          
-                    Write-Host "Terraform Path: $path"
-          
-                    infracost breakdown --path "$path" --format table
-          
-                    if ($LASTEXITCODE -ne 0) {
-                        Write-Error "Infracost scan failed."
-                        exit 1
-                    }
-          
-                    Write-Host "Infracost scan completed successfully."
+          infracost --version
+
+          $path = "$(Build.SourcesDirectory)/infra-env/dev"
+
+          infracost breakdown --path "$path" --format table
+
+          if ($LASTEXITCODE -ne 0) {
+              Write-Error "Infracost failed"
+              exit 1
+          }
       env:
         INFRACOST_CLI_AUTHENTICATION_TOKEN: $(INFRACOST_CLI_AUTHENTICATION_TOKEN)
-- stage: manualvaildation
-  displayName: approval
-  jobs:
-    - job: 
-      pool: server
-      steps:
-      - task: ManualValidation@1
-        inputs:
-          notifyUsers: 'ankitlodhi11@gmail.com'
-- stage: apply
+
+# ==================================
+# STAGE 3: MANUAL APPROVAL
+# ==================================
+
+- stage: manualvalidation
+  displayName: Manual Approval
   dependsOn: TerraformPlan
-  condition: succeeded()
+
   jobs:
-    - job: 
-      steps:
-      - task: TerraformTask@5
-        inputs:
-          provider: 'azurerm'
-          command: 'init'
-          workingDirectory: '$(System.DefaultWorkingDirectory)/infra-env/dev'
-          backendServiceArm: 'teekwa'
-          backendAzureRmResourceGroupName: 'aks-state-file'
-          backendAzureRmStorageAccountName: 'aks123statefile'
-          backendAzureRmContainerName: 'tfstate'
-          backendAzureRmKey: 'dev.terraform.tfstate'
-      - task: TerraformTask@5
-        inputs:
-          provider: 'azurerm'
-          command: 'plan'
-          workingDirectory: '$(System.DefaultWorkingDirectory)/infra-env/dev'
-          environmentServiceNameAzureRM: 'teekwa'
-      - task: TerraformTask@5
-        inputs:
-          provider: 'azurerm'
-          command: 'apply'
-          workingDirectory: '$(System.DefaultWorkingDirectory)/infra-env/dev'
-          environmentServiceNameAzureRM: 'teekwa'
-      
+  - job: Approval
+    displayName: Waiting for Approval
+    pool: server
+    timeoutInMinutes: 1440
+
+    steps:
+    - task: ManualValidation@1
+      timeoutInMinutes: 1440
+      inputs:
+        notifyUsers: 'ankitlodhi11@gmail.com'
+        instructions: 'Review Terraform plan and approve deployment.'
+        onTimeout: reject
+
+# ==================================
+# STAGE 4: TERRAFORM APPLY
+# ==================================
+
+- stage: apply
+  displayName: Terraform Apply
+
+  dependsOn:
+    - TerraformPlan
+    - manualvalidation
+
+  condition: succeeded()
+
+  jobs:
+  - job: TerraformApply
+    displayName: Apply Infrastructure
+
+    steps:
+
+    - task: TerraformInstaller@1
+      inputs:
+        terraformVersion: $(terraformVersion)
+
+    - task: TerraformTask@5
+      displayName: Terraform Init
+      inputs:
+        provider: azurerm
+        command: init
+        workingDirectory: '$(Build.SourcesDirectory)/infra-env/dev'
+        backendServiceArm: teekwa
+        backendAzureRmResourceGroupName: aks-state-file
+        backendAzureRmStorageAccountName: aks123statefile
+        backendAzureRmContainerName: tfstate
+        backendAzureRmKey: dev.terraform.tfstate
+
+    - task: TerraformTask@5
+      displayName: Terraform Apply
+      inputs:
+        provider: azurerm
+        command: apply
+        commandOptions: '-input=false -auto-approve -lock-timeout=60s'
+        workingDirectory: '$(Build.SourcesDirectory)/infra-env/dev'
+        environmentServiceNameAzureRM: teekwa
+
+# ==================================
+# STAGE 5: DOCKER BUILD AND ACR PUSH
+# ==================================
+
+- stage: BuildPush
+  displayName: Docker Build and ACR Push
+
+  dependsOn: apply
+  condition: succeeded()
+
+  jobs:
+  - job: DockerBuild
+    displayName: Build Application Docker Image
+
+    steps:
+
+    - task: Docker@2
+      displayName: Docker Build and Push
+      inputs:
+        command: buildAndPush
+        containerRegistry: acr-connection
+        repository: $(imageRepository)
+        Dockerfile: '$(Build.SourcesDirectory)/app/Dockerfile'
+        buildContext: '$(Build.SourcesDirectory)/app'
+        tags: |
+          $(imageTag)
+
+# ==================================
+# STAGE 6: AKS DEPLOYMENT
+# ==================================
+
+- stage: DeployAKS
+  displayName: Deploy Application to AKS
+
+  dependsOn: BuildPush
+  condition: succeeded()
+
+  jobs:
+  - job: AKSDeployment
+    displayName: Kubernetes Deployment
+
+    steps:
+
+    - task: KubernetesManifest@1
+      displayName: Deploy CloudPulse to AKS
+      inputs:
+        action: deploy
+        connectionType: kubernetesServiceConnection
+        kubernetesServiceConnection: microservice-aks
+        namespace: default
+
+        manifests: |
+          $(Build.SourcesDirectory)/manifest/deployment.yaml
+          $(Build.SourcesDirectory)/manifest/service.yaml
+          $(Build.SourcesDirectory)/manifest/ingress.yaml
+
+        containers: |
+          $(containerRegistry)/$(imageRepository):$(imageTag)
+
+    - task: Kubernetes@1
+      displayName: Verify AKS Deployment
+      inputs:
+        connectionType: Kubernetes Service Connection
+        kubernetesServiceEndpoint: microservice-aks
+        command: get
+        arguments: pods,svc,ingress
+        namespace: default
