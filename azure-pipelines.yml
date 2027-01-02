@@ -183,7 +183,7 @@ stages:
   displayName: Docker Build and ACR Push
 
   dependsOn: apply
-  condition: succeeded()
+  condition: always()
 
   jobs:
   - job: DockerBuild
@@ -210,7 +210,7 @@ stages:
   displayName: Deploy Application to AKS
 
   dependsOn: BuildPush
-  condition: succeeded()
+  condition: always()
 
   jobs:
   - job: AKSDeployment
