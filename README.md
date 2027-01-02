@@ -1,4 +1,4 @@
-# 🚀 Azure AKS Microservices Deployment – CloudPulse
+git add README.mdcroservices Deployment – CloudPulse
 
 [![Azure](https://img.shields.io/badge/Cloud-Microsoft%20Azure-blue)](https://azure.microsoft.com/)
 [![Kubernetes](https://img.shields.io/badge/Container-Kubernetes-blue)](https://kubernetes.io/)
@@ -197,3 +197,11 @@ https://github.com/ankitlodhi11/azure-aks-microservice
 **Author:** Ankit Lodhi
 
 **Focus Areas:** Azure Cloud | Azure DevOps | Kubernetes | Terraform | DevSecOps
+<<<<<<< HEAD
+=======
+
+
+cd "D:\Study notes\azure-aks-microservice"
+code README.md
+
+>>>>>>> punit
